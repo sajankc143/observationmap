@@ -524,7 +524,7 @@ let title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : '';
     if (!species || species.length < 2) species = 'Unknown Species';
     if (!commonName || commonName.length < 2) commonName = 'Unknown';
     const date = extractDateFromTitle(title);
-    const location = extractLocationFromTitle(title);
+    let location = extractLocationFromTitle(title);
     const corrected = applyTaxonSynonyms(species, commonName, location);
     species = corrected.species;
     commonName = corrected.commonName;
@@ -621,7 +621,18 @@ if (dmsMatch) {
         );
     }
 }
-
+// Giant skippers: show the location only from the county up
+if (['Agathymus', 'Megathymus', 'Stallingsia', 'Turnerina'].includes(genus) && location) {
+    const parts = location.split(',').map(s => s.trim()).filter(Boolean);
+    const countyAt = parts.findIndex(p => /\b(Co\.?|County|Parish|Municipio|Mpio\.?|Municipality)\b/i.test(p));
+    const keep = countyAt >= 0 ? parts.slice(countyAt) : parts.slice(-2);
+    const shortLocation = keep.join(', ');
+    if (shortLocation !== location) {
+        title = title.split(location).join(shortLocation);
+        correctedTitle = correctedTitle.split(location).join(shortLocation);
+        location = shortLocation;
+    }
+}
 images.push({
   species,
   authorCitation,
