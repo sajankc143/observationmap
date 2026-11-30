@@ -721,12 +721,13 @@ async function main() {
   for (const obs of images) {
     const key = `${obs.species} - ${obs.commonName}`;
     if (!comparisonMap[key]) comparisonMap[key] = [];
-    comparisonMap[key].push({
+       comparisonMap[key].push({
       fullImageUrl: obs.fullImageUrl,
       thumbnailUrl: obs.thumbnailUrl,
       location:     obs.location,
       coordinates:  (obs.lat && obs.lon) ? `${obs.lat}, ${obs.lon}` : '',
       elevation:    obs.elevation || '',
+      ...(obs.isFeatured ? { isFeatured: true } : {}),
       date:         obs.date ? obs.date.slice(0, 10).replace(/-/g, '/') : ''
     });
   }
