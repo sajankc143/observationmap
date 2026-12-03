@@ -485,6 +485,8 @@ function parseHTML(html, sourceUrl) {
     // Extract data-title
 const titleMatch = fullTag.match(/data-title="((?:[^"\\]|\\.)*)"/i);
 let title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : '';
+    const timeMatch = fullTag.match(/data-time="(\d{1,2}:\d{2})"/i);
+const time = timeMatch ? timeMatch[1] : null;
 
     // Extract <img src and alt
     const imgSrcMatch = innerHtml.match(/<img[^>]+src="([^"]+)"/i);
