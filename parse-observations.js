@@ -648,6 +648,7 @@ images.push({
   fullImageUrl,
   thumbnailUrl,
   date: date ? date.toISOString() : null,
+  time,
   location,
   lat,
   lon,
