@@ -43,6 +43,7 @@ button:disabled{opacity:.45;cursor:default}
 #ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #ov.select{cursor:default}
 #ov g[data-i]{cursor:move}
+#ov .handle{cursor:grab;fill:#fff;stroke:#111;stroke-width:1.5}
 #status{min-height:20px;margin-top:8px}
 .err{color:#ff8a65}
 .ok{color:var(--accent)}
@@ -76,7 +77,7 @@ button:disabled{opacity:.45;cursor:default}
   <div class="toolbar">
     <button id="backBtn">&larr; Back</button>
     <span class="sep"></span>
-    <button data-tool="select" title="Select and move (V)">Select</button>
+    <button data-tool="select" title="Select and move (V). You can also click any shape with any tool.">Select</button>
     <button data-tool="arrow" title="Arrow (A)">Arrow</button>
     <button data-tool="ellipse" title="Circle (C)">Circle</button>
     <button data-tool="path" title="Freehand (F)">Freehand</button>
@@ -84,7 +85,7 @@ button:disabled{opacity:.45;cursor:default}
     <span class="sep"></span>
     <span id="swatches"></span>
     <span class="sep"></span>
-    <label class="muted">Line <select id="widthSel"><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select></label>
+    <label class="muted">Line <select id="widthSel"><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
     <label class="muted">Text <select id="fsSel"><option>20</option><option selected>28</option><option>40</option><option>56</option></select></label>
     <span class="sep"></span>
     <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
@@ -171,7 +172,7 @@ function beShapeSVG(s, H, idx) {
 
   var $ = function (s) { return document.querySelector(s); };
   var observations = [], annItems = {}, cur = null, shapes = [], undo = [], dirty = false;
-  var tool = 'arrow', color = COLORS[0], width = 4, fsize = 28, sel = -1, H = 750;
+  var tool = 'arrow', color = COLORS[0], width = 2, fsize = 28, sel = -1, H = 750;
   var draft = null, drag = null;
   var svg = $('#ov'), photo = $('#photo');
 
@@ -296,23 +297,42 @@ function beShapeSVG(s, H, idx) {
   };
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+  function uiScale() { var w = svg.getBoundingClientRect().width; return w ? 1000 / w : 1; }
+  function handlePts(sh) {
+    var p = sh.p;
+    if (sh.t === 'arrow') return [[p[0], p[1]], [p[2], p[3]]];
+    if (sh.t === 'ellipse') return [[p[0] + p[2], p[1]], [p[0] - p[2], p[1]], [p[0], p[1] + p[3]], [p[0], p[1] - p[3]]];
+    return [];
+  }
   function render() {
-    var html = '';
-    shapes.forEach(function (s, i) { html += beShapeSVG(s, H, i); });
+    var k = uiScale(), html = '', hits = '';
+    shapes.forEach(function (s, i) {
+      html += beShapeSVG(s, H, i);
+      // invisible wide copy so thin lines are easy to click
+      hits += '<g opacity="0">' + beShapeSVG(Object.assign({}, s, { s: 14 * k }), H, i) + '</g>';
+    });
     if (draft) html += beShapeSVG(draft, H, null);
-    svg.innerHTML = html;
+    svg.innerHTML = html + hits;
     if (sel >= 0 && shapes[sel]) {
       var g = svg.querySelector('g[data-i="' + sel + '"]');
       if (g) {
-        var b = g.getBBox(), pad = 8, r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        var b = g.getBBox(), pad = 8 * k, r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         r.setAttribute('x', b.x - pad); r.setAttribute('y', b.y - pad);
         r.setAttribute('width', b.width + pad * 2); r.setAttribute('height', b.height + pad * 2);
-        r.setAttribute('fill', 'none'); r.setAttribute('stroke', '#93ba19'); r.setAttribute('stroke-width', '2');
-        r.setAttribute('stroke-dasharray', '8 6'); r.setAttribute('pointer-events', 'none');
+        r.setAttribute('fill', 'none'); r.setAttribute('stroke', '#93ba19'); r.setAttribute('stroke-width', 1.5 * k);
+        r.setAttribute('stroke-dasharray', (6 * k) + ' ' + (5 * k)); r.setAttribute('pointer-events', 'none');
         svg.appendChild(r);
       }
+      handlePts(shapes[sel]).forEach(function (hp, j) {
+        var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('class', 'handle'); c.setAttribute('data-h', j);
+        c.setAttribute('cx', hp[0] * 1000); c.setAttribute('cy', hp[1] * H); c.setAttribute('r', 7 * k);
+        c.setAttribute('stroke-width', 1.5 * k);
+        svg.appendChild(c);
+      });
     }
   }
+  window.addEventListener('resize', function () { if (!$('#editor').hidden) render(); });
   function pushUndo() { undo.push(JSON.stringify(shapes)); if (undo.length > 100) undo.shift(); dirty = true; }
   function select(i) {
     if (sel >= 0 && shapes[sel] && shapes[sel].t === 'text' && !shapes[sel].label) { shapes.splice(sel, 1); if (i > sel) i--; }
@@ -372,12 +392,14 @@ function beShapeSVG(s, H, idx) {
   }
   svg.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 || !photo.naturalWidth) return;
-    var p = pt(e), g = e.target.closest ? e.target.closest('g[data-i]') : null;
-    if (tool === 'select') {
-      if (g && g.dataset.i !== '') { select(+g.dataset.i); pushUndo(); drag = { last: p, moved: false }; svg.setPointerCapture(e.pointerId); }
-      else select(-1);
-      return;
+    var p = pt(e), t = e.target, g = t.closest ? t.closest('g[data-i]') : null;
+    if (t.classList && t.classList.contains('handle') && shapes[sel]) {
+      pushUndo(); drag = { h: +t.getAttribute('data-h'), last: p, moved: false }; svg.setPointerCapture(e.pointerId); return;
     }
+    if (g && g.dataset.i !== '') {
+      select(+g.dataset.i); pushUndo(); drag = { last: p, moved: false }; svg.setPointerCapture(e.pointerId); return;
+    }
+    if (tool === 'select') { select(-1); return; }
     select(-1);
     svg.setPointerCapture(e.pointerId);
     var base = { c: color, s: width, fs: fsize, label: '' };
@@ -392,7 +414,16 @@ function beShapeSVG(s, H, idx) {
   });
   svg.addEventListener('pointermove', function (e) {
     var p = pt(e);
-    if (drag && shapes[sel]) { movePts(shapes[sel], p[0] - drag.last[0], p[1] - drag.last[1]); drag.last = p; drag.moved = true; render(); return; }
+    if (drag && shapes[sel]) {
+      var sh = shapes[sel];
+      if (drag.h == null) movePts(sh, p[0] - drag.last[0], p[1] - drag.last[1]);
+      else if (sh.t === 'arrow') { sh.p[drag.h * 2] = r4(p[0]); sh.p[drag.h * 2 + 1] = r4(p[1]); }
+      else if (sh.t === 'ellipse') {
+        if (drag.h < 2) sh.p[2] = r4(Math.max(0.005, Math.abs(p[0] - sh.p[0])));
+        else sh.p[3] = r4(Math.max(0.005, Math.abs(p[1] - sh.p[1])));
+      }
+      drag.last = p; drag.moved = true; render(); return;
+    }
     if (!draft) return;
     if (draft.t === 'arrow') { draft.p[2] = p[0]; draft.p[3] = p[1]; }
     else if (draft.t === 'ellipse') { var o = draft.o; draft.p = [(o[0] + p[0]) / 2, (o[1] + p[1]) / 2, Math.abs(p[0] - o[0]) / 2, Math.abs(p[1] - o[1]) / 2]; }
