@@ -43,6 +43,7 @@ button:disabled{opacity:.45;cursor:default}
 #ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #ov.select{cursor:default}
 #ov g[data-i]{cursor:move}
+.be-pop{position:absolute;z-index:3;line-height:1.35;background:#fff;color:#000;font:400 13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:5px 9px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);max-width:240px;white-space:normal;pointer-events:none}
 #ov .handle{cursor:grab;fill:#fff;stroke:#111;stroke-width:1.5}
 #status{min-height:20px;margin-top:8px}
 .err{color:#ff8a65}
@@ -81,12 +82,10 @@ button:disabled{opacity:.45;cursor:default}
     <button data-tool="arrow" title="Arrow (A)">Arrow</button>
     <button data-tool="ellipse" title="Circle (C)">Circle</button>
     <button data-tool="path" title="Freehand (F)">Freehand</button>
-    <button data-tool="text" title="Text (T)">Text</button>
     <span class="sep"></span>
     <span id="swatches"></span>
     <span class="sep"></span>
     <label class="muted">Line <select id="widthSel"><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
-    <label class="muted">Text <select id="fsSel"><option>20</option><option selected>28</option><option>40</option><option>56</option></select></label>
     <span class="sep"></span>
     <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
     <button id="delBtn" title="Delete selected (Del)">Delete</button>
@@ -96,7 +95,7 @@ button:disabled{opacity:.45;cursor:default}
     <button id="saveBtn" class="primary">Save</button>
   </div>
   <div id="labelRow">
-    <span class="muted">Label for selected:</span>
+    <span class="muted">Note for selected (pops up when visitors click the shape):</span>
     <input id="labelInput" placeholder="e.g. forewing spot in cell 2" disabled>
     <span id="obsInfo" class="muted"></span>
   </div>
@@ -105,14 +104,13 @@ button:disabled{opacity:.45;cursor:default}
 </section>
 
 <script>
-// Shared renderer: turns one saved shape into SVG markup.
-// Coordinates are fractions of image width/height (0-1). viewBox is 1000 x (1000*aspect).
+// Shared renderer. Coordinates are fractions of image width/height (0-1); viewBox is 1000 x (1000*aspect).
+// Labels are not drawn on the image; they pop up as plain text when a shape is clicked.
 var BE_LIGHT = { '#F0E442': 1, '#FFFFFF': 1, '#E69F00': 1, '#56B4E9': 1 };
 function beHalo(c) { return BE_LIGHT[(c || '').toUpperCase()] ? '#000000' : '#FFFFFF'; }
 function beEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function beShapeSVG(s, H, idx) {
-  var W = 1000, c = s.c || '#D55E00', sw = s.s || 4, hw = sw * 1.6, hc = beHalo(c);
-  var fs = s.fs || 28, p = s.p, out = '', lx = 0, ly = 0, anchor = 'start', dy = '0.35em';
+function beShapeSVG(s, H, idx, extra) {
+  var W = 1000, c = s.c || '#D55E00', sw = s.s || 2, hw = sw * 1.6, hc = beHalo(c), p = s.p, out = '';
   var cm = ' fill="none" stroke-linecap="round" stroke-linejoin="round"';
   function both(tag, a) {
     return '<' + tag + ' ' + a + cm + ' stroke="' + hc + '" stroke-width="' + hw + '"/>' +
@@ -120,7 +118,7 @@ function beShapeSVG(s, H, idx) {
   }
   if (s.t === 'arrow') {
     var x1 = p[0] * W, y1 = p[1] * H, x2 = p[2] * W, y2 = p[3] * H;
-    var a = Math.atan2(y2 - y1, x2 - x1), L = Math.max(sw * 4.5, 16);
+    var a = Math.atan2(y2 - y1, x2 - x1), L = Math.max(sw * 4.5, 12);
     var ex = x2 - L * 0.8 * Math.cos(a), ey = y2 - L * 0.8 * Math.sin(a);
     var head = x2.toFixed(1) + ',' + y2.toFixed(1) + ' ' +
       (x2 - L * Math.cos(a - 0.42)).toFixed(1) + ',' + (y2 - L * Math.sin(a - 0.42)).toFixed(1) + ' ' +
@@ -130,33 +128,30 @@ function beShapeSVG(s, H, idx) {
     out += '<polygon points="' + head + '" fill="' + hc + '" stroke="' + hc + '" stroke-width="' + (hw - sw + 1) + '" stroke-linejoin="round"/>';
     out += '<line ' + ln + cm + ' stroke="' + c + '" stroke-width="' + sw + '"/>';
     out += '<polygon points="' + head + '" fill="' + c + '" stroke="' + c + '" stroke-width="1" stroke-linejoin="round"/>';
-    var ca = Math.cos(a), sa = Math.sin(a);
-    lx = x1 - ca * fs * 0.4; ly = y1 - sa * fs * 0.4;
-    if (ca > 0.3) anchor = 'end'; else if (ca < -0.3) anchor = 'start';
-    else { anchor = 'middle'; dy = sa > 0 ? '-0.2em' : '0.9em'; }
   } else if (s.t === 'ellipse') {
     out += both('ellipse', 'cx="' + (p[0] * W).toFixed(1) + '" cy="' + (p[1] * H).toFixed(1) + '" rx="' + (p[2] * W).toFixed(1) + '" ry="' + (p[3] * H).toFixed(1) + '"');
-    lx = p[0] * W; ly = (p[1] - p[3]) * H - fs * 0.35; anchor = 'middle'; dy = '0';
   } else if (s.t === 'path') {
     var d = '';
     for (var i = 0; i < p.length; i += 2) d += (i ? 'L' : 'M') + (p[i] * W).toFixed(1) + ' ' + (p[i + 1] * H).toFixed(1);
     out += both('path', 'd="' + d + '"');
-    lx = p[0] * W + fs * 0.3; ly = p[1] * H - fs * 0.6;
   } else if (s.t === 'text') {
-    lx = p[0] * W; ly = p[1] * H;
+    // older text notes: shown as a small dot that opens the note
+    out += '<circle cx="' + (p[0] * W).toFixed(1) + '" cy="' + (p[1] * H).toFixed(1) + '" r="' + (sw * 3 + 3) + '" fill="' + c + '" stroke="' + hc + '" stroke-width="' + (sw * 0.8 + 1) + '"/>';
   }
-  if (s.label) {
-    // keep the label inside the image (width is estimated)
-    var tw = String(s.label).length * fs * 0.56, m = 4;
-    if (anchor === 'end' && lx - tw < m) lx = tw + m;
-    else if (anchor === 'start' && lx + tw > W - m) lx = W - m - tw;
-    else if (anchor === 'middle') lx = Math.min(Math.max(lx, tw / 2 + m), W - m - tw / 2);
-    ly = Math.min(Math.max(ly, fs), H - m);
-    out += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" dy="' + dy + '" text-anchor="' + anchor +
-      '" font-size="' + fs + '" font-weight="600" font-family="system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" fill="' + c +
-      '" stroke="' + hc + '" stroke-width="' + (fs * 0.2).toFixed(1) + '" stroke-linejoin="round" paint-order="stroke">' + beEsc(s.label) + '</text>';
-  }
-  return '<g data-i="' + (idx == null ? '' : idx) + '">' + out + '</g>';
+  return '<g data-i="' + (idx == null ? '' : idx) + '"' + (extra || '') + '>' + out + '</g>';
+}
+// Where a shape's note pops up (fractions of width/height)
+function beLabelAnchor(s) {
+  var p = s.p;
+  if (s.t === 'arrow') return [p[0], p[1]];
+  if (s.t === 'ellipse') return [p[0], p[1] - p[3]];
+  return [p[0], p[1]];
+}
+// Plain popup box (HTML) placed inside a position:relative frame
+function bePopupHTML(s, cls) {
+  var a = beLabelAnchor(s), x = a[0] * 100, y = a[1] * 100;
+  var tx = x < 20 ? '0%' : (x > 80 ? '-100%' : '-50%'), ty = y < 15 ? '12px' : 'calc(-100% - 10px)';
+  return '<div class="' + cls + '" style="left:' + x.toFixed(2) + '%;top:' + y.toFixed(2) + '%;transform:translate(' + tx + ',' + ty + ')">' + beEsc(s.label) + '</div>';
 }
 
 
@@ -309,10 +304,12 @@ function beShapeSVG(s, H, idx) {
     shapes.forEach(function (s, i) {
       html += beShapeSVG(s, H, i);
       // invisible wide copy so thin lines are easy to click
-      hits += '<g opacity="0">' + beShapeSVG(Object.assign({}, s, { s: 14 * k }), H, i) + '</g>';
+      hits += '<g opacity="0">' + beShapeSVG(Object.assign({}, s, { s: 14 * k }), H, i, s.t === 'ellipse' ? ' pointer-events="all"' : '') + '</g>';
     });
     if (draft) html += beShapeSVG(draft, H, null);
     svg.innerHTML = html + hits;
+    var oldPop = document.querySelector('#stage .be-pop'); if (oldPop) oldPop.remove();
+    if (sel >= 0 && shapes[sel] && shapes[sel].label) $('#stage').insertAdjacentHTML('beforeend', bePopupHTML(shapes[sel], 'be-pop'));
     if (sel >= 0 && shapes[sel]) {
       var g = svg.querySelector('g[data-i="' + sel + '"]');
       if (g) {
@@ -365,7 +362,6 @@ function beShapeSVG(s, H, idx) {
   function paintSwatches() { document.querySelectorAll('.swatch').forEach(function (b) { b.classList.toggle('on', b.title === color); }); }
   paintSwatches();
   $('#widthSel').onchange = function () { width = +this.value; if (shapes[sel] && shapes[sel].t !== 'text') { pushUndo(); shapes[sel].s = width; render(); } };
-  $('#fsSel').onchange = function () { fsize = +this.value; if (shapes[sel]) { pushUndo(); shapes[sel].fs = fsize; render(); } };
 
   $('#undoBtn').onclick = doUndo;
   function doUndo() { if (!undo.length) return; shapes = JSON.parse(undo.pop()); sel = -1; dirty = true; syncLabel(); render(); }
@@ -379,7 +375,7 @@ function beShapeSVG(s, H, idx) {
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delSel(); }
     else if (e.key === 'Escape') select(-1);
     else if (!e.ctrlKey && !e.metaKey) {
-      var map = { v: 'select', a: 'arrow', c: 'ellipse', f: 'path', t: 'text' };
+      var map = { v: 'select', a: 'arrow', c: 'ellipse', f: 'path' };
       if (map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
     }
   });
@@ -402,7 +398,7 @@ function beShapeSVG(s, H, idx) {
     if (tool === 'select') { select(-1); return; }
     select(-1);
     svg.setPointerCapture(e.pointerId);
-    var base = { c: color, s: width, fs: fsize, label: '' };
+    var base = { c: color, s: width, label: '' };
     if (tool === 'arrow') draft = Object.assign(base, { t: 'arrow', p: [p[0], p[1], p[0], p[1]] });
     else if (tool === 'ellipse') draft = Object.assign(base, { t: 'ellipse', p: [p[0], p[1], 0, 0], o: p });
     else if (tool === 'path') draft = Object.assign(base, { t: 'path', p: [p[0], p[1]] });
