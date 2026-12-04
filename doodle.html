@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Doodle | Butterfly Explorers</title>
+<style>
+:root{--bg:#15171a;--panel:#1f2227;--line:#33373e;--text:#e9ecef;--muted:#9aa1a9;--accent:#93ba19}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+header h1{font-size:16px;margin:0;flex:1}
+button,select,input{font:inherit;color:var(--text);background:#2a2e34;border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}
+button:hover{border-color:#555b63}
+button.on{background:var(--accent);color:#111;border-color:var(--accent)}
+button.primary{background:var(--accent);color:#111;border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.muted{color:var(--muted)}
+#settings{padding:12px 14px;background:#191c20;border-bottom:1px solid var(--line)}
+#settings input{width:min(420px,100%)}
+#settings p{margin:6px 0}
+#browser{padding:12px 14px}
+.searchrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.searchrow input[type=search]{flex:1;min-width:220px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;position:relative}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#000}
+.card .cap{padding:6px 8px;font-size:12px}
+.card .cap i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .badge{position:absolute;top:6px;right:6px;background:var(--accent);color:#111;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700}
+#editor{padding:10px 14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.sep{width:1px;height:26px;background:var(--line);margin:0 4px}
+.swatch{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid #555}
+.swatch.on{outline:2px solid var(--accent);outline-offset:2px}
+#labelRow{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+#labelInput{flex:1;min-width:200px}
+#stageWrap{display:flex;justify-content:center}
+#stage{position:relative;display:inline-block;line-height:0;user-select:none;-webkit-user-select:none}
+#photo{display:block;max-width:100%;max-height:calc(100vh - 210px);-webkit-user-drag:none}
+#ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#ov.select{cursor:default}
+#ov g[data-i]{cursor:move}
+#status{min-height:20px;margin-top:8px}
+.err{color:#ff8a65}
+.ok{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Butterfly Explorers doodle</h1>
+  <span id="tokenState" class="muted"></span>
+  <button id="settingsBtn">Settings</button>
+</header>
+
+<div id="settings" hidden>
+  <p><b>GitHub token</b> (fine-grained, repo <code>sajankc143/observationmap</code> only, permission Contents: Read and write). Stored only in this browser.</p>
+  <p><input id="tokenInput" type="password" placeholder="github_pat_..." autocomplete="off">
+     <button id="tokenSave" class="primary">Save token</button>
+     <button id="tokenClear">Remove token</button></p>
+  <p class="muted">This page only ever writes one file: annotations.json. Image files are never read for editing, changed, or uploaded.</p>
+</div>
+
+<section id="browser">
+  <div class="searchrow">
+    <input id="q" type="search" placeholder="Search species, common name, observation ID, or locality">
+    <label><input id="onlyAnn" type="checkbox"> Annotated only</label>
+    <span id="count" class="muted"></span>
+  </div>
+  <div id="grid"></div>
+</section>
+
+<section id="editor" hidden>
+  <div class="toolbar">
+    <button id="backBtn">&larr; Back</button>
+    <span class="sep"></span>
+    <button data-tool="select" title="Select and move (V)">Select</button>
+    <button data-tool="arrow" title="Arrow (A)">Arrow</button>
+    <button data-tool="ellipse" title="Circle (C)">Circle</button>
+    <button data-tool="path" title="Freehand (F)">Freehand</button>
+    <button data-tool="text" title="Text (T)">Text</button>
+    <span class="sep"></span>
+    <span id="swatches"></span>
+    <span class="sep"></span>
+    <label class="muted">Line <select id="widthSel"><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select></label>
+    <label class="muted">Text <select id="fsSel"><option>20</option><option selected>28</option><option>40</option><option>56</option></select></label>
+    <span class="sep"></span>
+    <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="delBtn" title="Delete selected (Del)">Delete</button>
+    <button id="clearBtn">Clear all</button>
+    <span class="sep"></span>
+    <button id="exportBtn">Export PNG</button>
+    <button id="saveBtn" class="primary">Save</button>
+  </div>
+  <div id="labelRow">
+    <span class="muted">Label for selected:</span>
+    <input id="labelInput" placeholder="e.g. forewing spot in cell 2" disabled>
+    <span id="obsInfo" class="muted"></span>
+  </div>
+  <div id="stageWrap"><div id="stage"><img id="photo" alt="" draggable="false"><svg id="ov" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg></div></div>
+  <div id="status"></div>
+</section>
+
+<script>
+// Shared renderer: turns one saved shape into SVG markup.
+// Coordinates are fractions of image width/height (0-1). viewBox is 1000 x (1000*aspect).
+var BE_LIGHT = { '#F0E442': 1, '#FFFFFF': 1, '#E69F00': 1, '#56B4E9': 1 };
+function beHalo(c) { return BE_LIGHT[(c || '').toUpperCase()] ? '#000000' : '#FFFFFF'; }
+function beEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function beShapeSVG(s, H, idx) {
+  var W = 1000, c = s.c || '#D55E00', sw = s.s || 4, hw = sw + Math.max(3, sw * 0.9), hc = beHalo(c);
+  var fs = s.fs || 28, p = s.p, out = '', lx = 0, ly = 0, anchor = 'start', dy = '0.35em';
+  var cm = ' fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  function both(tag, a) {
+    return '<' + tag + ' ' + a + cm + ' stroke="' + hc + '" stroke-width="' + hw + '"/>' +
+           '<' + tag + ' ' + a + cm + ' stroke="' + c + '" stroke-width="' + sw + '"/>';
+  }
+  if (s.t === 'arrow') {
+    var x1 = p[0] * W, y1 = p[1] * H, x2 = p[2] * W, y2 = p[3] * H;
+    var a = Math.atan2(y2 - y1, x2 - x1), L = Math.max(sw * 4.5, 16);
+    var ex = x2 - L * 0.8 * Math.cos(a), ey = y2 - L * 0.8 * Math.sin(a);
+    var head = x2.toFixed(1) + ',' + y2.toFixed(1) + ' ' +
+      (x2 - L * Math.cos(a - 0.42)).toFixed(1) + ',' + (y2 - L * Math.sin(a - 0.42)).toFixed(1) + ' ' +
+      (x2 - L * Math.cos(a + 0.42)).toFixed(1) + ',' + (y2 - L * Math.sin(a + 0.42)).toFixed(1);
+    var ln = 'x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + ex.toFixed(1) + '" y2="' + ey.toFixed(1) + '"';
+    out += '<line ' + ln + cm + ' stroke="' + hc + '" stroke-width="' + hw + '"/>';
+    out += '<polygon points="' + head + '" fill="' + hc + '" stroke="' + hc + '" stroke-width="' + (hw - sw + 1) + '" stroke-linejoin="round"/>';
+    out += '<line ' + ln + cm + ' stroke="' + c + '" stroke-width="' + sw + '"/>';
+    out += '<polygon points="' + head + '" fill="' + c + '" stroke="' + c + '" stroke-width="1" stroke-linejoin="round"/>';
+    var ca = Math.cos(a), sa = Math.sin(a);
+    lx = x1 - ca * fs * 0.4; ly = y1 - sa * fs * 0.4;
+    if (ca > 0.3) anchor = 'end'; else if (ca < -0.3) anchor = 'start';
+    else { anchor = 'middle'; dy = sa > 0 ? '-0.2em' : '0.9em'; }
+  } else if (s.t === 'ellipse') {
+    out += both('ellipse', 'cx="' + (p[0] * W).toFixed(1) + '" cy="' + (p[1] * H).toFixed(1) + '" rx="' + (p[2] * W).toFixed(1) + '" ry="' + (p[3] * H).toFixed(1) + '"');
+    lx = p[0] * W; ly = (p[1] - p[3]) * H - fs * 0.35; anchor = 'middle'; dy = '0';
+  } else if (s.t === 'path') {
+    var d = '';
+    for (var i = 0; i < p.length; i += 2) d += (i ? 'L' : 'M') + (p[i] * W).toFixed(1) + ' ' + (p[i + 1] * H).toFixed(1);
+    out += both('path', 'd="' + d + '"');
+    lx = p[0] * W + fs * 0.3; ly = p[1] * H - fs * 0.6;
+  } else if (s.t === 'text') {
+    lx = p[0] * W; ly = p[1] * H;
+  }
+  if (s.label) {
+    // keep the label inside the image (width is estimated)
+    var tw = String(s.label).length * fs * 0.56, m = 4;
+    if (anchor === 'end' && lx - tw < m) lx = tw + m;
+    else if (anchor === 'start' && lx + tw > W - m) lx = W - m - tw;
+    else if (anchor === 'middle') lx = Math.min(Math.max(lx, tw / 2 + m), W - m - tw / 2);
+    ly = Math.min(Math.max(ly, fs), H - m);
+    out += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" dy="' + dy + '" text-anchor="' + anchor +
+      '" font-size="' + fs + '" font-weight="600" font-family="system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" fill="' + c +
+      '" stroke="' + hc + '" stroke-width="' + (fs * 0.2).toFixed(1) + '" stroke-linejoin="round" paint-order="stroke">' + beEsc(s.label) + '</text>';
+  }
+  return '<g data-i="' + (idx == null ? '' : idx) + '">' + out + '</g>';
+}
+
+
+(function () {
+  'use strict';
+  var OWNER = 'sajankc143', REPO = 'observationmap';
+  var ANN_PATH = 'annotations.json';            // the ONLY file this page can write
+  var OBS_URL = 'https://sajankc143.github.io/observationmap/observations.json';
+  var PUBLIC_ANN_URL = 'https://sajankc143.github.io/observationmap/annotations.json';
+  var SENSITIVE = /^(Agathymus|Megathymus|Stallingsia|Turnerina)\b/;
+  var COLORS = ['#D55E00', '#E69F00', '#F0E442', '#009E73', '#56B4E9', '#0072B2', '#CC79A7', '#000000', '#FFFFFF'];
+  var TOKEN_KEY = 'be_doodle_token';
+
+  var $ = function (s) { return document.querySelector(s); };
+  var observations = [], annItems = {}, cur = null, shapes = [], undo = [], dirty = false;
+  var tool = 'arrow', color = COLORS[0], width = 4, fsize = 28, sel = -1, H = 750;
+  var draft = null, drag = null;
+  var svg = $('#ov'), photo = $('#photo');
+
+  function driveId(u) { var m = (u || '').match(/\/d\/([^=?\/]+)/); return m ? m[1] : null; }
+  function r4(v) { return Math.round(v * 10000) / 10000; }
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function status(msg, cls) { var el = $('#status'); el.textContent = msg || ''; el.className = cls || ''; }
+
+  // ---------- token ----------
+  function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+  function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} showTokenState(); }
+  function showTokenState() { $('#tokenState').textContent = getToken() ? 'Token set' : 'No token (read only)'; }
+  $('#settingsBtn').onclick = function () { $('#settings').hidden = !$('#settings').hidden; };
+  $('#tokenSave').onclick = function () { var t = $('#tokenInput').value.trim(); if (t) { setToken(t); $('#tokenInput').value = ''; $('#settings').hidden = true; loadAnnotations(); } };
+  $('#tokenClear').onclick = function () { setToken(''); };
+  showTokenState();
+
+  // ---------- GitHub ----------
+  function gh(path, opts) {
+    opts = opts || {};
+    var t = getToken();
+    if (!t) return Promise.reject(new Error('No GitHub token set. Open Settings.'));
+    var h = { 'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    for (var k in (opts.headers || {})) h[k] = opts.headers[k];
+    return fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + path, { method: opts.method || 'GET', headers: h, body: opts.body, cache: 'no-store' });
+  }
+  function readAnnFile() {
+    return gh('/contents/' + ANN_PATH).then(function (r) {
+      if (r.status === 404) return { sha: null, data: { version: 1, items: {} } };
+      if (!r.ok) throw new Error('GitHub read failed (' + r.status + ')');
+      return r.json().then(function (meta) {
+        return gh('/git/blobs/' + meta.sha, { headers: { 'Accept': 'application/vnd.github.raw+json' } }).then(function (b) {
+          if (!b.ok) throw new Error('GitHub read failed (' + b.status + ')');
+          return b.text();
+        }).then(function (txt) {
+          var d = JSON.parse(txt || '{}'); if (!d.items) d.items = {};
+          return { sha: meta.sha, data: d };
+        });
+      });
+    });
+  }
+  function b64(str) {
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function writeAnnFile(path, data, sha, msg) {
+    if (path !== ANN_PATH) return Promise.reject(new Error('Refusing to write ' + path));
+    var body = { message: msg, content: b64(JSON.stringify(data, null, 1) + '\n') };
+    if (sha) body.sha = sha;
+    return gh('/contents/' + ANN_PATH, { method: 'PUT', body: JSON.stringify(body) }).then(function (r) {
+      if (!r.ok) { var e = new Error('GitHub save failed (' + r.status + ')'); e.code = r.status; throw e; }
+      return r.json();
+    });
+  }
+
+  // ---------- data ----------
+  function loadAnnotations() {
+    var p = getToken() ? readAnnFile().then(function (f) { return f.data; })
+      : fetch(PUBLIC_ANN_URL + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { items: {} }; });
+    return p.then(function (d) { annItems = (d && d.items) || {}; renderGrid(); })
+      .catch(function (e) { status(e.message, 'err'); });
+  }
+  fetch(OBS_URL, { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
+    observations = (d.observations || d).filter(function (o) { return driveId(o.fullImageUrl); });
+    observations.sort(function (a, b) { return (b.timestamp || 0) - (a.timestamp || 0); });
+    renderGrid();
+    loadAnnotations();
+  }).catch(function (e) { $('#count').textContent = 'Could not load observations.json: ' + e.message; });
+
+  // ---------- browser ----------
+  var qTimer;
+  $('#q').oninput = function () { clearTimeout(qTimer); qTimer = setTimeout(renderGrid, 200); };
+  $('#onlyAnn').onchange = renderGrid;
+  function renderGrid() {
+    var words = $('#q').value.toLowerCase().split(/\s+/).filter(Boolean), only = $('#onlyAnn').checked, hits = [];
+    for (var i = 0; i < observations.length && hits.length < 60; i++) {
+      var o = observations[i], id = driveId(o.fullImageUrl);
+      if (only && !annItems[id]) continue;
+      var hay = (o.species + ' ' + (o.commonName || '') + ' ' + (o.observationId || '') + ' ' + (o.location || '') + ' ' + id).toLowerCase();
+      if (words.every(function (w) { return hay.indexOf(w) !== -1; })) hits.push(o);
+    }
+    var g = $('#grid'); g.innerHTML = '';
+    hits.forEach(function (o) {
+      var id = driveId(o.fullImageUrl), c = document.createElement('div');
+      c.className = 'card';
+      c.innerHTML = '<img loading="lazy" alt="" src="' + beEsc(o.thumbnailUrl || o.fullImageUrl) + '">' +
+        (annItems[id] ? '<span class="badge">' + annItems[id].shapes.length + '</span>' : '') +
+        '<div class="cap"><i>' + beEsc(o.species) + '</i><span class="muted">' + beEsc((o.date || '').slice(0, 10)) + ' · ' + beEsc(o.observationId || '') + '</span></div>';
+      c.onclick = function () { openEditor(o); };
+      g.appendChild(c);
+    });
+    $('#count').textContent = observations.length ? (hits.length + ' shown of ' + observations.length.toLocaleString()) : 'Loading...';
+  }
+
+  // ---------- editor ----------
+  function openEditor(o) {
+    var id = driveId(o.fullImageUrl);
+    cur = { obs: o, id: id };
+    shapes = annItems[id] ? JSON.parse(JSON.stringify(annItems[id].shapes)) : [];
+    undo = []; dirty = false; sel = -1; draft = null;
+    $('#browser').hidden = true; $('#editor').hidden = false;
+    $('#obsInfo').innerHTML = '<i>' + beEsc(o.species) + '</i> · ' + beEsc(o.observationId || '') + (isSensitive(o) ? ' · PNG export off (sensitive)' : '');
+    $('#exportBtn').disabled = isSensitive(o);
+    status('Loading image...');
+    svg.innerHTML = '';
+    photo.onload = function () {
+      H = 1000 * photo.naturalHeight / photo.naturalWidth;
+      svg.setAttribute('viewBox', '0 0 1000 ' + H.toFixed(2));
+      status(''); render();
+    };
+    photo.onerror = function () { status('Image failed to load.', 'err'); };
+    // Display copy only (2000 px). The file in Drive is never modified.
+    photo.src = o.fullImageUrl.replace(/=s0$/, '=s2000');
+    syncLabel();
+    window.scrollTo(0, 0);
+  }
+  function isSensitive(o) { return !!(o.isObscured || SENSITIVE.test(o.species || '')); }
+  $('#backBtn').onclick = function () {
+    if (dirty && !confirm('Discard unsaved changes?')) return;
+    dirty = false; $('#editor').hidden = true; $('#browser').hidden = false; renderGrid();
+  };
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  function render() {
+    var html = '';
+    shapes.forEach(function (s, i) { html += beShapeSVG(s, H, i); });
+    if (draft) html += beShapeSVG(draft, H, null);
+    svg.innerHTML = html;
+    if (sel >= 0 && shapes[sel]) {
+      var g = svg.querySelector('g[data-i="' + sel + '"]');
+      if (g) {
+        var b = g.getBBox(), pad = 8, r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        r.setAttribute('x', b.x - pad); r.setAttribute('y', b.y - pad);
+        r.setAttribute('width', b.width + pad * 2); r.setAttribute('height', b.height + pad * 2);
+        r.setAttribute('fill', 'none'); r.setAttribute('stroke', '#93ba19'); r.setAttribute('stroke-width', '2');
+        r.setAttribute('stroke-dasharray', '8 6'); r.setAttribute('pointer-events', 'none');
+        svg.appendChild(r);
+      }
+    }
+  }
+  function pushUndo() { undo.push(JSON.stringify(shapes)); if (undo.length > 100) undo.shift(); dirty = true; }
+  function select(i) {
+    if (sel >= 0 && shapes[sel] && shapes[sel].t === 'text' && !shapes[sel].label) { shapes.splice(sel, 1); if (i > sel) i--; }
+    sel = i; syncLabel(); render();
+  }
+  function syncLabel() {
+    var inp = $('#labelInput'), s = shapes[sel];
+    inp.disabled = !s; inp.value = s ? (s.label || '') : '';
+  }
+  $('#labelInput').onfocus = function () { if (shapes[sel]) pushUndo(); };
+  $('#labelInput').oninput = function () { if (shapes[sel]) { shapes[sel].label = this.value; dirty = true; render(); } };
+  $('#labelInput').onkeydown = function (e) { if (e.key === 'Enter' || e.key === 'Escape') { this.blur(); } };
+
+  // tools, colors, sizes
+  document.querySelectorAll('[data-tool]').forEach(function (b) { b.onclick = function () { setTool(b.dataset.tool); }; });
+  function setTool(t) {
+    tool = t;
+    document.querySelectorAll('[data-tool]').forEach(function (b) { b.classList.toggle('on', b.dataset.tool === t); });
+    svg.classList.toggle('select', t === 'select');
+  }
+  setTool('arrow');
+  COLORS.forEach(function (c) {
+    var b = document.createElement('button'); b.className = 'swatch'; b.style.background = c; b.title = c;
+    b.onclick = function () {
+      color = c; paintSwatches();
+      if (shapes[sel]) { pushUndo(); shapes[sel].c = c; render(); }
+    };
+    $('#swatches').appendChild(b);
+  });
+  function paintSwatches() { document.querySelectorAll('.swatch').forEach(function (b) { b.classList.toggle('on', b.title === color); }); }
+  paintSwatches();
+  $('#widthSel').onchange = function () { width = +this.value; if (shapes[sel] && shapes[sel].t !== 'text') { pushUndo(); shapes[sel].s = width; render(); } };
+  $('#fsSel').onchange = function () { fsize = +this.value; if (shapes[sel]) { pushUndo(); shapes[sel].fs = fsize; render(); } };
+
+  $('#undoBtn').onclick = doUndo;
+  function doUndo() { if (!undo.length) return; shapes = JSON.parse(undo.pop()); sel = -1; dirty = true; syncLabel(); render(); }
+  $('#delBtn').onclick = delSel;
+  function delSel() { if (!shapes[sel]) return; pushUndo(); shapes.splice(sel, 1); sel = -1; syncLabel(); render(); }
+  $('#clearBtn').onclick = function () { if (!shapes.length || !confirm('Remove all annotations from this image?')) return; pushUndo(); shapes = []; sel = -1; syncLabel(); render(); };
+
+  document.addEventListener('keydown', function (e) {
+    if ($('#editor').hidden || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delSel(); }
+    else if (e.key === 'Escape') select(-1);
+    else if (!e.ctrlKey && !e.metaKey) {
+      var map = { v: 'select', a: 'arrow', c: 'ellipse', f: 'path', t: 'text' };
+      if (map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
+    }
+  });
+
+  // drawing
+  function pt(e) { var r = svg.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; }
+  function movePts(s, dx, dy) {
+    if (s.t === 'ellipse') { s.p[0] = r4(s.p[0] + dx); s.p[1] = r4(s.p[1] + dy); return; }
+    for (var i = 0; i < s.p.length; i += 2) { s.p[i] = r4(s.p[i] + dx); s.p[i + 1] = r4(s.p[i + 1] + dy); }
+  }
+  svg.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || !photo.naturalWidth) return;
+    var p = pt(e), g = e.target.closest ? e.target.closest('g[data-i]') : null;
+    if (tool === 'select') {
+      if (g && g.dataset.i !== '') { select(+g.dataset.i); pushUndo(); drag = { last: p, moved: false }; svg.setPointerCapture(e.pointerId); }
+      else select(-1);
+      return;
+    }
+    select(-1);
+    svg.setPointerCapture(e.pointerId);
+    var base = { c: color, s: width, fs: fsize, label: '' };
+    if (tool === 'arrow') draft = Object.assign(base, { t: 'arrow', p: [p[0], p[1], p[0], p[1]] });
+    else if (tool === 'ellipse') draft = Object.assign(base, { t: 'ellipse', p: [p[0], p[1], 0, 0], o: p });
+    else if (tool === 'path') draft = Object.assign(base, { t: 'path', p: [p[0], p[1]] });
+    else if (tool === 'text') {
+      pushUndo(); shapes.push(Object.assign(base, { t: 'text', p: [r4(p[0]), r4(p[1])] }));
+      select(shapes.length - 1); $('#labelInput').focus(); return;
+    }
+    render();
+  });
+  svg.addEventListener('pointermove', function (e) {
+    var p = pt(e);
+    if (drag && shapes[sel]) { movePts(shapes[sel], p[0] - drag.last[0], p[1] - drag.last[1]); drag.last = p; drag.moved = true; render(); return; }
+    if (!draft) return;
+    if (draft.t === 'arrow') { draft.p[2] = p[0]; draft.p[3] = p[1]; }
+    else if (draft.t === 'ellipse') { var o = draft.o; draft.p = [(o[0] + p[0]) / 2, (o[1] + p[1]) / 2, Math.abs(p[0] - o[0]) / 2, Math.abs(p[1] - o[1]) / 2]; }
+    else if (draft.t === 'path') { var n = draft.p.length; if (Math.hypot(p[0] - draft.p[n - 2], p[1] - draft.p[n - 1]) > 0.003) draft.p.push(p[0], p[1]); }
+    render();
+  });
+  function finish() {
+    if (drag) { if (!drag.moved) undo.pop(); drag = null; return; }
+    if (!draft) return;
+    var d = draft, ok = false; draft = null; delete d.o;
+    if (d.t === 'arrow') ok = Math.hypot(d.p[2] - d.p[0], d.p[3] - d.p[1]) > 0.01;
+    else if (d.t === 'ellipse') ok = d.p[2] > 0.004 && d.p[3] > 0.004;
+    else if (d.t === 'path') ok = d.p.length >= 4;
+    if (ok) { d.p = d.p.map(r4); pushUndo(); shapes.push(d); select(shapes.length - 1); if (d.t === 'arrow') $('#labelInput').focus(); }
+    else render();
+  }
+  svg.addEventListener('pointerup', finish);
+  svg.addEventListener('pointercancel', finish);
+
+  // save
+  $('#saveBtn').onclick = function () {
+    if (!getToken()) { $('#settings').hidden = false; status('Add a GitHub token in Settings to save.', 'err'); return; }
+    if (sel >= 0) select(-1);
+    var btn = this; btn.disabled = true; status('Saving...');
+    var o = cur.obs, id = cur.id, entry = shapes.length ? {
+      observationId: o.observationId || null, species: o.species || null,
+      updated: new Date().toISOString(), aspect: r4(H / 1000), shapes: shapes
+    } : null;
+    function attempt(n) {
+      return readAnnFile().then(function (f) {       // re-read latest so other edits are kept
+        if (entry) f.data.items[id] = entry; else delete f.data.items[id];
+        f.data.version = 1; f.data.updated = new Date().toISOString();
+        var msg = (entry ? 'Annotate ' : 'Remove annotations ') + (o.species || '') + ' ' + (o.observationId || id);
+        return writeAnnFile(ANN_PATH, f.data, f.sha, msg).then(function () { return f.data; });
+      }).catch(function (e) { if ((e.code === 409 || e.code === 422) && n < 2) return attempt(n + 1); throw e; });
+    }
+    attempt(0).then(function (d) {
+      annItems = d.items; dirty = false; undo = [];
+      status('Saved. Live on the site after GitHub Pages redeploys (about a minute).', 'ok');
+    }).catch(function (e) { status(e.message, 'err'); }).then(function () { btn.disabled = false; });
+  };
+
+  // export PNG (new file in Downloads; original untouched)
+  $('#exportBtn').onclick = function () {
+    var o = cur.obs;
+    if (isSensitive(o)) { status('PNG export is off for sensitive taxa.', 'err'); return; }
+    if (sel >= 0) select(-1);
+    status('Preparing PNG...');
+    var im = new Image(); im.crossOrigin = 'anonymous';
+    im.onerror = function () { status('Export blocked: the image host does not allow canvas export (CORS).', 'err'); };
+    im.onload = function () {
+      try {
+        var w = im.naturalWidth, h = im.naturalHeight, cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        var ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0);
+        var markup = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 1000 ' + H.toFixed(2) + '" preserveAspectRatio="none">' +
+          shapes.map(function (s, i) { return beShapeSVG(s, H, i); }).join('') + '</svg>';
+        var url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' })), ov = new Image();
+        ov.onload = function () {
+          ctx.drawImage(ov, 0, 0, w, h); URL.revokeObjectURL(url);
+          cv.toBlob(function (blob) {
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = ((o.species || 'image').replace(/[^\w]+/g, '_') + '_' + (o.observationId || cur.id) + '_annotated.png');
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+            status('PNG downloaded as a new file.', 'ok');
+          }, 'image/png');
+        };
+        ov.onerror = function () { status('Could not render annotations for export.', 'err'); };
+        ov.src = url;
+      } catch (e) { status('Export blocked by the browser (' + e.name + ').', 'err'); }
+    };
+    im.src = o.fullImageUrl;
+  };
+})();
+</script>
+</body>
+</html>
