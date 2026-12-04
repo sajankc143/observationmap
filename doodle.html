@@ -110,7 +110,7 @@ var BE_LIGHT = { '#F0E442': 1, '#FFFFFF': 1, '#E69F00': 1, '#56B4E9': 1 };
 function beHalo(c) { return BE_LIGHT[(c || '').toUpperCase()] ? '#000000' : '#FFFFFF'; }
 function beEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function beShapeSVG(s, H, idx) {
-  var W = 1000, c = s.c || '#D55E00', sw = s.s || 4, hw = sw + Math.max(3, sw * 0.9), hc = beHalo(c);
+  var W = 1000, c = s.c || '#D55E00', sw = s.s || 4, hw = sw * 1.6, hc = beHalo(c);
   var fs = s.fs || 28, p = s.p, out = '', lx = 0, ly = 0, anchor = 'start', dy = '0.35em';
   var cm = ' fill="none" stroke-linecap="round" stroke-linejoin="round"';
   function both(tag, a) {
