@@ -43,7 +43,7 @@ button:disabled{opacity:.45;cursor:default}
 #ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #ov.select{cursor:default}
 #ov g[data-i]{cursor:move}
-.be-pop{position:absolute;z-index:3;line-height:1.35;background:#fff;color:#000;font:400 13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:5px 9px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);max-width:240px;white-space:normal;pointer-events:none}
+.be-pop{position:absolute;z-index:3;line-height:1.35;background:#fff;color:#000;font:400 13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:5px 9px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);max-width:240px;white-space:nowrap;pointer-events:auto;cursor:move;user-select:none;-webkit-user-select:none;touch-action:none}
 #ov .handle{cursor:grab;fill:#fff;stroke:#111;stroke-width:1.5}
 #status{min-height:20px;margin-top:8px}
 .err{color:#ff8a65}
@@ -95,7 +95,7 @@ button:disabled{opacity:.45;cursor:default}
     <button id="saveBtn" class="primary">Save</button>
   </div>
   <div id="labelRow">
-    <span class="muted">Note for selected (pops up when visitors click the shape):</span>
+    <span class="muted">Note for selected (pops up when visitors click the shape; drag the note box to move it, double-click it to reset):</span>
     <input id="labelInput" placeholder="e.g. forewing spot in cell 2" disabled>
     <span id="obsInfo" class="muted"></span>
   </div>
@@ -140,18 +140,22 @@ function beShapeSVG(s, H, idx, extra) {
   }
   return '<g data-i="' + (idx == null ? '' : idx) + '"' + (extra || '') + '>' + out + '</g>';
 }
-// Where a shape's note pops up (fractions of width/height)
-function beLabelAnchor(s) {
-  var p = s.p;
-  if (s.t === 'arrow') return [p[0], p[1]];
-  if (s.t === 'ellipse') return [p[0], p[1] - p[3]];
-  return [p[0], p[1]];
-}
-// Plain popup box (HTML) placed inside a position:relative frame
-function bePopupHTML(s, cls) {
-  var a = beLabelAnchor(s), x = a[0] * 100, y = a[1] * 100;
-  var tx = x < 20 ? '0%' : (x > 80 ? '-100%' : '-50%'), ty = y < 15 ? '12px' : 'calc(-100% - 10px)';
-  return '<div class="' + cls + '" style="left:' + x.toFixed(2) + '%;top:' + y.toFixed(2) + '%;transform:translate(' + tx + ',' + ty + ')">' + beEsc(s.label) + '</div>';
+// Plain note box (HTML) placed inside a position:relative frame.
+// Uses the saved position (s.lp) if the note was moved by hand; otherwise sits behind the arrow's tail
+// (or above a circle / at the start of a freehand line).
+function bePopupHTML(s, cls, H) {
+  var p = s.p, asp = (H || 750) / 1000, x, y, tf;
+  if (s.lp) { x = s.lp[0]; y = s.lp[1]; tf = 'translate(-50%,-50%)'; }
+  else if (s.t === 'arrow') {
+    x = p[0]; y = p[1];
+    var dx = p[2] - p[0], dy = (p[3] - p[1]) * asp, len = Math.hypot(dx, dy) || 1, ca = dx / len, sa = dy / len;
+    if (ca > 0.4) tf = 'translate(calc(-100% - 6px),-50%)';
+    else if (ca < -0.4) tf = 'translate(6px,-50%)';
+    else if (sa > 0) tf = 'translate(-50%,calc(-100% - 6px))';
+    else tf = 'translate(-50%,6px)';
+  } else if (s.t === 'ellipse') { x = p[0]; y = p[1] - p[3]; tf = 'translate(-50%,calc(-100% - 6px))'; }
+  else { x = p[0]; y = p[1]; tf = 'translate(-50%,calc(-100% - 8px))'; }
+  return '<div class="' + cls + '" style="left:' + (x * 100).toFixed(2) + '%;top:' + (y * 100).toFixed(2) + '%;transform:' + tf + '">' + beEsc(s.label) + '</div>';
 }
 
 
@@ -309,7 +313,7 @@ function bePopupHTML(s, cls) {
     if (draft) html += beShapeSVG(draft, H, null);
     svg.innerHTML = html + hits;
     var oldPop = document.querySelector('#stage .be-pop'); if (oldPop) oldPop.remove();
-    if (sel >= 0 && shapes[sel] && shapes[sel].label) $('#stage').insertAdjacentHTML('beforeend', bePopupHTML(shapes[sel], 'be-pop'));
+    if (sel >= 0 && shapes[sel] && shapes[sel].label) $('#stage').insertAdjacentHTML('beforeend', bePopupHTML(shapes[sel], 'be-pop', H));
     if (sel >= 0 && shapes[sel]) {
       var g = svg.querySelector('g[data-i="' + sel + '"]');
       if (g) {
@@ -383,6 +387,7 @@ function bePopupHTML(s, cls) {
   // drawing
   function pt(e) { var r = svg.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; }
   function movePts(s, dx, dy) {
+    if (s.lp) { s.lp = [r4(s.lp[0] + dx), r4(s.lp[1] + dy)]; }
     if (s.t === 'ellipse') { s.p[0] = r4(s.p[0] + dx); s.p[1] = r4(s.p[1] + dy); return; }
     for (var i = 0; i < s.p.length; i += 2) { s.p[i] = r4(s.p[i] + dx); s.p[i + 1] = r4(s.p[i + 1] + dy); }
   }
@@ -436,6 +441,28 @@ function bePopupHTML(s, cls) {
     if (ok) { d.p = d.p.map(r4); pushUndo(); shapes.push(d); select(shapes.length - 1); if (d.t === 'arrow') $('#labelInput').focus(); }
     else render();
   }
+  // drag the note box to place it by hand; double-click it to put it back in the default spot
+  var noteDrag = null;
+  $('#stage').addEventListener('pointerdown', function (e) {
+    var pop = e.target.closest ? e.target.closest('.be-pop') : null;
+    if (!pop || !shapes[sel]) return;
+    e.preventDefault(); pushUndo();
+    var r = svg.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+    noteDrag = { el: pop, offX: e.clientX - (pr.left + pr.width / 2), offY: e.clientY - (pr.top + pr.height / 2), moved: false };
+    pop.setPointerCapture(e.pointerId);
+  });
+  $('#stage').addEventListener('pointermove', function (e) {
+    if (!noteDrag) return;
+    var r = svg.getBoundingClientRect();
+    var x = clamp((e.clientX - noteDrag.offX - r.left) / r.width), y = clamp((e.clientY - noteDrag.offY - r.top) / r.height);
+    shapes[sel].lp = [r4(x), r4(y)]; noteDrag.moved = true;
+    noteDrag.el.style.left = (x * 100) + '%'; noteDrag.el.style.top = (y * 100) + '%';
+    noteDrag.el.style.transform = 'translate(-50%,-50%)';
+  });
+  $('#stage').addEventListener('pointerup', function () { if (noteDrag) { if (!noteDrag.moved) undo.pop(); noteDrag = null; render(); } });
+  $('#stage').addEventListener('dblclick', function (e) {
+    if (e.target.closest && e.target.closest('.be-pop') && shapes[sel] && shapes[sel].lp) { pushUndo(); delete shapes[sel].lp; render(); }
+  });
   svg.addEventListener('pointerup', finish);
   svg.addEventListener('pointercancel', finish);
 
