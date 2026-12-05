@@ -88,7 +88,39 @@
      ]
     }
    ]
+  },
+  "11KF2IxNAilpqyfFc1gX4ZspSX68ZbTcX": {
+   "observationId": "00G9QQWZ",
+   "species": "Pelopidas agna",
+   "updated": "2026-12-05T16:50:17.131Z",
+   "aspect": 0.75,
+   "shapes": [
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "UnHW spot 7 missing",
+     "t": "arrow",
+     "p": [
+      0.2839,
+      0.5539,
+      0.4315,
+      0.4764
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "UnW color uniform brown",
+     "t": "arrow",
+     "p": [
+      0.2882,
+      0.6436,
+      0.4039,
+      0.5601
+     ]
+    }
+   ]
   }
  },
- "updated": "2026-12-05T00:25:41.300Z"
+ "updated": "2026-12-05T16:50:17.935Z"
 }
