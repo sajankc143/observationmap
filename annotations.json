@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "items": {
+  "1w12rRGe696fD5zqc2gnP1lw_CEfHTW-1": {
+   "observationId": "00TVYTXD",
+   "species": "Hesperia meskei",
+   "updated": "2026-12-05T00:19:42.390Z",
+   "aspect": 0.6665,
+   "shapes": [
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "UnHW faint pale band",
+     "t": "arrow",
+     "p": [
+      0.3148,
+      0.7664,
+      0.4116,
+      0.6328
+     ],
+     "lp": [
+      0.2378,
+      0.7302
+     ]
+    }
+   ]
+  }
+ },
+ "updated": "2026-12-05T00:19:42.637Z"
+}
