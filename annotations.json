@@ -24,7 +24,27 @@
      ]
     }
    ]
+  },
+  "14WVwHLxhKvPM9mER2lM9KEOCIgcmOqga": {
+   "observationId": "00P1XQWH",
+   "species": "Curetis acuta",
+   "updated": "2026-12-05T00:22:40.020Z",
+   "aspect": 0.6665,
+   "shapes": [
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "deep dented mark",
+     "t": "arrow",
+     "p": [
+      0.7285,
+      0.39,
+      0.5772,
+      0.41
+     ]
+    }
+   ]
   }
  },
- "updated": "2026-12-05T00:20:32.886Z"
+ "updated": "2026-12-05T00:22:40.656Z"
 }
