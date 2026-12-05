@@ -44,7 +44,51 @@
      ]
     }
    ]
+  },
+  "1vfe-Voa_Xsc5dS0MkeY0zi7POpNX9-5k": {
+   "observationId": "00MRDYVG",
+   "species": "Curetis bulis",
+   "updated": "2026-12-05T00:25:40.390Z",
+   "aspect": 0.6665,
+   "shapes": [
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "diagonal band on UnFW and UnHW",
+     "t": "arrow",
+     "p": [
+      0.7084,
+      0.3719,
+      0.576,
+      0.4343
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "UnW peppered with black dots",
+     "t": "arrow",
+     "p": [
+      0.768,
+      0.4584,
+      0.5862,
+      0.5159
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "dented mark on UpFW shallow if present",
+     "t": "arrow",
+     "p": [
+      0.6167,
+      0.2242,
+      0.4868,
+      0.4068
+     ]
+    }
+   ]
   }
  },
- "updated": "2026-12-05T00:22:40.656Z"
+ "updated": "2026-12-05T00:25:41.300Z"
 }
