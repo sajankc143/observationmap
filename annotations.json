@@ -196,7 +196,51 @@
      ]
     }
    ]
+  },
+  "1j3mKpC3BKqyM5eSDI8G82U7uUaJuynyj": {
+   "observationId": "005WH2YM",
+   "species": "Anaea aidea",
+   "updated": "2026-12-05T20:31:13.160Z",
+   "aspect": 0.6665,
+   "shapes": [
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "termen not smooth",
+     "t": "arrow",
+     "p": [
+      0.2888,
+      0.1671,
+      0.4907,
+      0.1592
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "termen not smooth",
+     "t": "arrow",
+     "p": [
+      0.2279,
+      0.3125,
+      0.3589,
+      0.3069
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "stubby tail distinct",
+     "t": "arrow",
+     "p": [
+      0.1358,
+      0.5264,
+      0.2473,
+      0.5217
+     ]
+    }
+   ]
   }
  },
- "updated": "2026-12-05T20:29:42.614Z"
+ "updated": "2026-12-05T20:31:13.679Z"
 }
