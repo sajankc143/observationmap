@@ -120,7 +120,39 @@
      ]
     }
    ]
+  },
+  "1a4Z6mZOidvyXsNR3YnUY_VW1WCWtuA4l": {
+   "observationId": "005I8R1E",
+   "species": "Pelopidas mathias",
+   "updated": "2026-12-05T16:51:59.778Z",
+   "aspect": 0.75,
+   "shapes": [
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "UnHW spot 7 present",
+     "t": "arrow",
+     "p": [
+      0.6129,
+      0.5072,
+      0.4231,
+      0.5364
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "UnHW outer edge paler",
+     "t": "arrow",
+     "p": [
+      0.6178,
+      0.6027,
+      0.4412,
+      0.5951
+     ]
+    }
+   ]
   }
  },
- "updated": "2026-12-05T16:50:17.935Z"
+ "updated": "2026-12-05T16:52:00.360Z"
 }
