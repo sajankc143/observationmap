@@ -152,7 +152,51 @@
      ]
     }
    ]
+  },
+  "19EkTkwwZIdDklfSs6sZT74giGQ8hJSBr": {
+   "observationId": "008ND0X1",
+   "species": "Anaea andria",
+   "updated": "2026-12-05T20:29:42.049Z",
+   "aspect": 0.6665,
+   "shapes": [
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "smooth termen",
+     "t": "arrow",
+     "p": [
+      0.2344,
+      0.4961,
+      0.3521,
+      0.4353
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "tail indistinct",
+     "t": "arrow",
+     "p": [
+      0.3302,
+      0.8924,
+      0.4228,
+      0.7799
+     ]
+    },
+    {
+     "c": "#D55E00",
+     "s": 2,
+     "label": "smooth termen",
+     "t": "arrow",
+     "p": [
+      0.266,
+      0.6595,
+      0.366,
+      0.6162
+     ]
+    }
+   ]
   }
  },
- "updated": "2026-12-05T16:52:00.360Z"
+ "updated": "2026-12-05T20:29:42.614Z"
 }
